@@ -43,7 +43,7 @@ interface Achievement {
   category: string;
 }
 
-const workExperience: WorkExperience[] = [
+export const workExperience: WorkExperience[] = [
   {
     id: 1,
     index: '01',
@@ -133,7 +133,7 @@ const workExperience: WorkExperience[] = [
   },
 ];
 
-const projects: Project[] = [
+export const projects: Project[] = [
   {
     id: 1,
     index: '01',
@@ -316,7 +316,7 @@ const projects: Project[] = [
   },
 ];
 
-const achievements: Achievement[] = [
+export const achievements: Achievement[] = [
   {
     id: 1,
     index: '01',
