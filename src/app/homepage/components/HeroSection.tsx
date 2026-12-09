@@ -275,6 +275,7 @@ export default function HeroSection() {
               <Image
                 src="/assets/images/shashank_image.png"
                 alt="Shashank Bindal portrait"
+                className="clean-portrait"
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 420px"

@@ -27,6 +27,78 @@
   --border-hover: rgba(16, 21, 34, 0.3);
 }
 
+/* Clean portfolio: accessible, high-contrast dark presentation.
+   Scoped so the console keeps its independent light visual system. */
+:root[data-theme='dark'] .clean-view {
+  --bg: #080d13;
+  --bg-secondary: #111923;
+  --bg-card: #101821;
+  --fg: #f8fafc;
+  --fg-muted: rgba(241, 245, 249, 0.78);
+  --fg-subtle: rgba(226, 232, 240, 0.62);
+  --accent: #d7ff4f;
+  --border: rgba(226, 232, 240, 0.16);
+  --border-hover: rgba(226, 232, 240, 0.36);
+  color: var(--fg);
+  background:
+    radial-gradient(circle at 78% 12%, rgba(95, 125, 165, 0.12), transparent 34rem),
+    radial-gradient(circle at 12% 44%, rgba(215, 255, 79, 0.045), transparent 30rem),
+    var(--bg);
+}
+
+:root[data-theme='dark'] .clean-view .nav-blur {
+  background: rgba(8, 13, 19, 0.9);
+  border-bottom-color: rgba(226, 232, 240, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+}
+
+.clean-view .bento-card,
+.clean-view [style*="var(--bg-card)"] {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
+}
+
+:root[data-theme='dark'] .clean-view .bento-card:hover {
+  background: #16212d;
+}
+
+:root[data-theme='dark'] .clean-view .skill-tag {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+:root[data-theme='dark'] .clean-view .clean-portrait {
+  filter: grayscale(8%) contrast(1.08) brightness(1.22) !important;
+}
+
+:root[data-theme='dark'] .clean-view .clean-portrait + div {
+  opacity: 0.72;
+}
+
+.clean-view a:focus-visible,
+.clean-view button:focus-visible,
+.clean-view [role='button']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.clean-view-return {
+  color: #10150a;
+  border-color: rgba(215, 255, 79, 0.72);
+  background: #d7ff4f;
+  box-shadow: 0 8px 0 #71852b, 0 18px 34px rgba(0, 0, 0, 0.4);
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.clean-view-return:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 0 #71852b, 0 22px 42px rgba(0, 0, 0, 0.46);
+}
+
+.clean-view-return:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #71852b, 0 9px 18px rgba(0, 0, 0, 0.36);
+}
+
 :root[data-theme='light'] .text-white,
 :root[data-theme='light'] .group:hover .group-hover\:text-white {
   color: var(--fg) !important;

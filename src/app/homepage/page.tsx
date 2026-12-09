@@ -28,12 +28,11 @@ export default function Homepage() {
           <ConsoleNavigator onOpenCleanView={() => setView('clean')} />
         </main>
       ) : (
-        <>
+        <div className="clean-view min-h-screen">
           <button
             type="button"
             onClick={() => setView('console')}
-            className="fixed right-5 top-5 z-[120] rounded-full border px-4 py-2 text-[10px] font-display font-700 uppercase tracking-[0.14em]"
-            style={{ color: 'var(--fg-muted)', borderColor: 'var(--border-hover)', background: 'var(--bg-card)' }}
+            className="clean-view-return fixed bottom-5 right-5 z-[120] rounded-full border px-5 py-3 text-[11px] font-display font-700 uppercase tracking-[0.14em] shadow-2xl"
           >
             Console view
           </button>
@@ -47,7 +46,7 @@ export default function Homepage() {
             <ContactSection />
           </main>
           <Footer />
-        </>
+        </div>
       )}
     </>
   );
