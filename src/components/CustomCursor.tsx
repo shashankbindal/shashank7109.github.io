@@ -15,49 +15,47 @@ export default function CustomCursor() {
 
     const moveMouse = (e: MouseEvent) => {
       mouseRef.current = { x: e.clientX, y: e.clientY };
-      dot.style.left = `${e.clientX}px`;
-      dot.style.top = `${e.clientY}px`;
+      dot.style.translate = `${e.clientX}px ${e.clientY}px`;
     };
 
     let rafId: number;
     const animateRing = () => {
       ringPos.current.x += (mouseRef.current.x - ringPos.current.x) * 0.12;
       ringPos.current.y += (mouseRef.current.y - ringPos.current.y) * 0.12;
-      ring.style.left = `${ringPos.current.x}px`;
-      ring.style.top = `${ringPos.current.y}px`;
+      ring.style.translate = `${ringPos.current.x}px ${ringPos.current.y}px`;
       rafId = requestAnimationFrame(animateRing);
     };
     animateRing();
 
-    const addHover = () => document.body.classList.add('cursor-hover');
-    const removeHover = () => document.body.classList.remove('cursor-hover');
+    const interactiveSelector = 'a, button, [data-cursor]';
+    const handleMouseOver = (event: MouseEvent) => {
+      if ((event.target as Element | null)?.closest(interactiveSelector)) {
+        document.body.classList.add('cursor-hover');
+      }
+    };
+    const handleMouseOut = (event: MouseEvent) => {
+      const fromInteractive = (event.target as Element | null)?.closest(interactiveSelector);
+      const toInteractive = (event.relatedTarget as Element | null)?.closest?.(interactiveSelector);
+      if (fromInteractive && !toInteractive) document.body.classList.remove('cursor-hover');
+    };
 
     document.addEventListener('mousemove', moveMouse);
-
-    // Attach hover listeners to all interactive elements
-    const attachHover = () => {
-      document.querySelectorAll('a, button, [data-cursor]').forEach((el) => {
-        el.addEventListener('mouseenter', addHover);
-        el.addEventListener('mouseleave', removeHover);
-      });
-    };
-    attachHover();
-
-    // Re-attach on DOM changes (handles client-side navigation)
-    const observer = new MutationObserver(attachHover);
-    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('mouseover', handleMouseOver);
+    document.addEventListener('mouseout', handleMouseOut);
 
     return () => {
       document.removeEventListener('mousemove', moveMouse);
+      document.removeEventListener('mouseover', handleMouseOver);
+      document.removeEventListener('mouseout', handleMouseOut);
       cancelAnimationFrame(rafId);
-      observer.disconnect();
+      document.body.classList.remove('cursor-hover');
     };
   }, []);
 
   return (
     <div className="cursor" aria-hidden="true">
-      <div ref={dotRef} className="cursor-dot absolute" style={{ willChange: 'left, top' }} />
-      <div ref={ringRef} className="cursor-ring absolute" style={{ willChange: 'left, top' }} />
+      <div ref={dotRef} className="cursor-dot absolute" style={{ willChange: 'translate' }} />
+      <div ref={ringRef} className="cursor-ring absolute" style={{ willChange: 'translate' }} />
     </div>
   );
 }

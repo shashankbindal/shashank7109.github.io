@@ -444,11 +444,11 @@ export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?
   const muted = '#686c7f';
 
   return (
-    <section id="navigator" className="console-stage relative min-h-screen overflow-x-hidden px-2 pb-5 pt-3 sm:px-4 sm:py-6 lg:px-8 xl:px-12" aria-label="Portfolio console navigator" style={{ background: shellBg, transition: 'background 0.35s ease' }}>
+    <section id="navigator" className="console-stage relative min-h-screen overflow-x-hidden px-2 pb-5 pt-3 sm:px-4 sm:py-6 lg:px-8 xl:px-12" aria-label="Portfolio console navigator" style={{ background: shellBg }}>
       <nav
         className="relative z-30 mx-auto mb-7 flex w-full max-w-[1540px] items-center justify-between gap-3 rounded-2xl border px-2.5 py-2 sm:px-4"
         aria-label="Console utilities"
-        style={{ borderColor: light ? 'rgba(72,62,72,.22)' : '#30352a', background: light ? 'rgba(239,234,224,.72)' : 'rgba(12,14,12,.78)', boxShadow: light ? '0 8px 24px rgba(65,51,43,.12)' : '0 8px 24px rgba(0,0,0,.28)', backdropFilter: 'blur(12px)' }}
+        style={{ borderColor: light ? 'rgba(72,62,72,.22)' : '#30352a', background: light ? 'rgba(244,240,232,.96)' : 'rgba(12,14,12,.96)', boxShadow: light ? '0 8px 24px rgba(65,51,43,.12)' : '0 8px 24px rgba(0,0,0,.28)' }}
       >
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <img src="/assets/images/shashank-mark.png" alt="" className="h-7 w-7 shrink-0 object-contain sm:h-9 sm:w-9" />
@@ -501,14 +501,16 @@ export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?
         .console-shell:before{content:"SCROLL DOWN FOR RESUME & CONTACT";position:absolute;left:50%;top:-20px;transform:translateX(-50%);font:700 9px/1 var(--font-pixel),monospace;letter-spacing:.16em;color:${light ? '#5f5962' : '#7b8170'};white-space:nowrap}
         .console-shell:after{content:"";position:absolute;inset:5px;border:1px solid rgba(255,255,255,.16);border-radius:26px;pointer-events:none}
         .console-screen-bezel{position:relative}
-        .console-display:before{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(20,16,25,.035) 0,rgba(20,16,25,.035) 1px,transparent 1px,transparent 4px),linear-gradient(110deg,rgba(255,255,255,.09),transparent 28%);mix-blend-mode:multiply}
+        .console-display{contain:paint}
+        .console-display:before{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(20,16,25,.025) 0,rgba(20,16,25,.025) 1px,transparent 1px,transparent 4px),linear-gradient(110deg,rgba(255,255,255,.06),transparent 28%)}
         .console-display:after{content:"";position:absolute;inset:0;z-index:31;pointer-events:none;box-shadow:inset 0 0 42px rgba(17,14,23,.26)}
-        .pad3d{border:1px solid rgba(15,18,28,.38);box-shadow:0 5px 0 rgba(0,0,0,.5),0 8px 12px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.16);transition:translate .08s ease,scale .08s ease,box-shadow .08s ease,filter .12s ease;will-change:translate}
+        .pad3d{border:1px solid rgba(15,18,28,.38);box-shadow:0 5px 0 rgba(0,0,0,.5),0 8px 12px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.16);transition:translate .08s ease,scale .08s ease,box-shadow .08s ease,filter .12s ease}
         .pad3d:hover{filter:brightness(1.08)}
         .pad3d:active{translate:0 4px;scale:.98;box-shadow:0 1px 0 rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.2)}
         .game-ready{animation:ready-pop .78s steps(6,end) both}
         .screen-ready{animation:screen-in .42s cubic-bezier(.22,1,.36,1) both}
-        .pixel-game{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#78c8f5 0 58%,#b8e8a0 58% 70%,#65a96b 70%);image-rendering:pixelated}
+        .pixel-game{position:absolute;inset:0;overflow:hidden;contain:strict;background:linear-gradient(#78c8f5 0 58%,#b8e8a0 58% 70%,#65a96b 70%);image-rendering:pixelated;transition:opacity .25s ease}
+        .pixel-game.is-paused .pixel-cloud,.pixel-game.is-paused .pixel-coin,.pixel-game.is-paused .pixel-hero{animation-play-state:paused}
         .pixel-game:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(35,45,78,.035) 0 1px,transparent 1px 4px)}
         .pixel-sun{position:absolute;right:12%;top:13%;width:58px;height:58px;border-radius:50%;background:#ffe48a;box-shadow:0 0 0 7px rgba(255,244,173,.32),0 0 34px rgba(255,233,125,.75)}
         .pixel-cloud{position:absolute;z-index:1;width:72px;height:20px;background:#fff8e9;border:4px solid #46537d;box-shadow:18px -14px 0 -2px #fff8e9,18px -14px 0 2px #46537d,42px -8px 0 -2px #fff8e9,42px -8px 0 2px #46537d;animation:cloud-drift 15s linear infinite}
@@ -597,7 +599,7 @@ export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?
               </div>
 
               <div className={`console-content relative flex h-[clamp(300px,50svh,460px)] pt-14 sm:h-[clamp(390px,56svh,540px)] sm:pt-12 xl:h-[600px] ${started ? 'screen-ready' : ''}`}>
-                <div className="pixel-game" aria-hidden="true" style={{ filter: started ? 'saturate(.72) brightness(.72)' : 'saturate(1.02) brightness(1)' }}>
+                <div className={`pixel-game ${started ? 'is-paused' : ''}`} aria-hidden="true" style={{ opacity: started ? 0.16 : 1 }}>
                   <span className="pixel-sun" />
                   <span className="pixel-cloud one" />
                   <span className="pixel-cloud two" />
@@ -636,7 +638,7 @@ export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?
                   </div>
                 )}
                 {/* Menu */}
-                <nav className="console-nav relative z-10 w-[40%] shrink-0 flex flex-col gap-1.5 border-r p-1.5 sm:w-[29%] sm:gap-2 sm:p-3" style={{ background: panelBg, borderColor: light ? '#c6c8d5' : '#353b20', backdropFilter: 'blur(4px)', opacity: started ? 1 : 0, pointerEvents: started ? 'auto' : 'none', transition: 'opacity .35s ease' }} aria-label="Sections">
+                <nav className="console-nav relative z-10 w-[40%] shrink-0 flex flex-col gap-1.5 border-r p-1.5 sm:w-[29%] sm:gap-2 sm:p-3" style={{ background: panelBg, borderColor: light ? '#c6c8d5' : '#353b20', opacity: started ? 1 : 0, pointerEvents: started ? 'auto' : 'none', transition: 'opacity .25s ease' }} aria-label="Sections">
                   {categories.map((item, i) => {
                     const selected = i === c;
                     const isLast = i === categories.length - 1;
@@ -667,7 +669,7 @@ export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?
                 </nav>
 
                 {/* Rows */}
-                <div ref={listRef} className="console-row-list relative z-10 flex-1 min-w-0 overflow-y-auto p-1.5 sm:p-2 md:p-3 flex flex-col gap-2" role="list" aria-label={`${cat.label} list`} style={{ background: light ? 'rgba(246,247,242,.78)' : undefined, backdropFilter: light ? 'blur(3px)' : undefined, opacity: started ? 1 : 0, pointerEvents: started ? 'auto' : 'none', transition: 'opacity .35s ease' }}>
+                <div ref={listRef} className="console-row-list relative z-10 flex-1 min-w-0 overflow-y-auto p-1.5 sm:p-2 md:p-3 flex flex-col gap-2" role="list" aria-label={`${cat.label} list`} style={{ background: light ? 'rgba(246,247,242,.96)' : undefined, opacity: started ? 1 : 0, pointerEvents: started ? 'auto' : 'none', transition: 'opacity .25s ease', contain: 'layout paint' }}>
                   {cat.rows.map((item, i) => {
                     const selected = i === r;
                     const active = selected && focus === 'list';
