@@ -188,7 +188,7 @@ function buildCategories(): Category[] {
 
 /* ─── Small presentational pieces ───────────────────────────────────────── */
 
-type Btn = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'x' | 'y' | 'home';
+type Btn = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'x' | 'y' | 'home' | 'start';
 
 function PadButton({
   label,
@@ -219,14 +219,25 @@ function PadButton({
   );
 }
 
-function Stick({ ring }: { ring: string }) {
+function Stick({ ring, size = 88 }: { ring: string; size?: number }) {
+  const inner = Math.round(size * 0.7);
   return (
     <div
       aria-hidden="true"
       className="rounded-full flex items-center justify-center"
-      style={{ width: 74, height: 74, background: '#1c1e22', boxShadow: `0 0 0 3px ${ring}, inset 0 2px 6px rgba(0,0,0,0.7)` }}
+      style={{ width: size, height: size, background: '#1c1e22', boxShadow: `0 0 0 4px ${ring}, inset 0 2px 8px rgba(0,0,0,0.7)` }}
     >
-      <div className="rounded-full" style={{ width: 52, height: 52, background: '#2a2d32', boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.08)' }} />
+      <div className="rounded-full" style={{ width: inner, height: inner, background: '#2a2d32', boxShadow: 'inset 0 2px 5px rgba(255,255,255,0.08)' }} />
+    </div>
+  );
+}
+
+function SpeakerGrille({ light }: { light: boolean }) {
+  return (
+    <div className="flex gap-1.5" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((bar) => (
+        <span key={bar} className="h-10 w-1.5 rotate-45 rounded-full" style={{ background: light ? '#a9a39a' : '#17181b' }} />
+      ))}
     </div>
   );
 }
@@ -238,9 +249,14 @@ const joyBody: React.CSSProperties = {
 
 /* ─── Component ─────────────────────────────────────────────────────────── */
 
-export default function ConsoleNavigator() {
+export default function ConsoleNavigator({ onOpenCleanView }: { onOpenCleanView?: () => void }) {
   const router = useRouter();
   const categories = useMemo(buildCategories, []);
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [started, setStarted] = useState(false);
+  const [booting, setBooting] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundRef = useRef<AudioContext | null>(null);
   const [c, setC] = useState(0);
   const [r, setR] = useState(0);
   const [focus, setFocus] = useState<'menu' | 'list'>('menu');
@@ -249,6 +265,28 @@ export default function ConsoleNavigator() {
 
   const cat = categories[c];
   const row = cat.rows[Math.min(r, cat.rows.length - 1)];
+
+  const playSound = useCallback((kind: 'move' | 'select' | 'start') => {
+    if (!soundEnabled || typeof window === 'undefined') return;
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = soundRef.current ?? new AudioContextClass();
+    soundRef.current = context;
+    if (context.state === 'suspended') void context.resume();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    const frequency = kind === 'start' ? 392 : kind === 'select' ? 520 : 260;
+    oscillator.type = kind === 'start' ? 'square' : 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(kind === 'start' ? 784 : frequency * 0.72, now + (kind === 'start' ? 0.18 : 0.07));
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(kind === 'start' ? 0.09 : 0.045, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'start' ? 0.24 : 0.1));
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + (kind === 'start' ? 0.25 : 0.11));
+  }, [soundEnabled]);
 
   // Keep the selected row visible inside the screen without scrolling the page.
   useEffect(() => {
@@ -273,6 +311,8 @@ export default function ConsoleNavigator() {
 
   const press = useCallback(
     (btn: Btn) => {
+      const soundKind = btn === 'start' ? 'start' : ['a', 'b', 'x', 'y', 'home'].includes(btn) ? 'select' : 'move';
+      playSound(soundKind);
       switch (btn) {
         case 'up':
           if (focus === 'menu') {
@@ -310,9 +350,18 @@ export default function ConsoleNavigator() {
           setR(0);
           setFocus('menu');
           break;
+        case 'start':
+          if (!started && !booting) {
+            setBooting(true);
+            window.setTimeout(() => {
+              setStarted(true);
+              setBooting(false);
+            }, 850);
+          }
+          break;
       }
     },
-    [focus, cat.rows.length, categories.length, row, openRow]
+    [focus, cat.rows.length, categories.length, row, openRow, started, booting, playSound]
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -328,6 +377,8 @@ export default function ConsoleNavigator() {
       PageDown: 'x',
       PageUp: 'y',
       Home: 'home',
+      s: 'start',
+      S: 'start',
     };
     const btn = map[e.key];
     if (!btn) return;
@@ -335,75 +386,126 @@ export default function ConsoleNavigator() {
     press(btn);
   };
 
-  const accentText = 'var(--bg)';
-  const panelBg = 'color-mix(in srgb, var(--accent) 8%, var(--bg-card))';
-  const rowBg = 'color-mix(in srgb, var(--fg) 6%, var(--bg-card))';
+  useEffect(() => {
+    const saved = document.documentElement.getAttribute('data-theme');
+    if (saved === 'light' || saved === 'dark') setTheme(saved);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('portfolio-theme', next);
+  };
+
+  const light = theme === 'light';
+  const accent = light ? '#8e174b' : '#c8ff00';
+  const accentText = light ? '#f7f2e8' : '#11130b';
+  const panelBg = light ? '#e5e0d4' : '#171b0c';
+  const rowBg = light ? '#f2eee4' : '#232522';
+  const shellBg = light ? '#d8d3c7' : '#08090a';
+  const text = light ? '#1e2749' : 'var(--fg)';
+  const muted = light ? '#69708b' : 'var(--fg-muted)';
 
   return (
-    <section id="navigator" className="py-16 md:py-24 px-5 sm:px-8 md:px-12" aria-label="Portfolio console navigator">
-      <div className="max-w-[1180px] mx-auto">
-        <div className="mb-8 text-center">
-          <span className="text-[10px] font-display font-600 uppercase tracking-[0.25em]" style={{ color: 'var(--fg-muted)' }}>
-            Navigator
-          </span>
-          <h2
-            className="mt-3 font-display font-800"
-            style={{ color: 'var(--fg)', fontSize: 'clamp(1.6rem, 4.2vw, 3rem)', letterSpacing: '-0.03em' }}
+    <section id="navigator" className="relative min-h-screen overflow-x-hidden px-2 pb-5 pt-24 sm:px-4 sm:py-8 md:px-8 lg:px-12" aria-label="Portfolio console navigator" style={{ background: shellBg, transition: 'background 0.35s ease' }}>
+      <div className="absolute right-4 top-4 z-20 flex flex-wrap justify-end gap-2 sm:right-8 sm:top-7">
+        {onOpenCleanView && (
+          <button
+            type="button"
+            onClick={onOpenCleanView}
+            className="rounded-full border px-3 py-1.5 text-[10px] font-display font-700 uppercase tracking-[0.16em]"
+            style={{ borderColor: light ? '#9c95a7' : '#41464d', color: light ? '#1e2749' : '#c8ff00', background: light ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)' }}
           >
-            Everything, on one screen
-          </h2>
-          <p className="mt-3 text-sm" style={{ color: 'var(--fg-muted)' }}>
-            Click the screen, then use the arrow keys, Enter and Esc. Or just tap the buttons.
-          </p>
-        </div>
-
-        {/* Console body */}
+            Clean view
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setSoundEnabled((value) => !value)}
+          className="rounded-full border px-3 py-1.5 text-[10px] font-display font-700 uppercase tracking-[0.16em]"
+          style={{ borderColor: light ? '#9c95a7' : '#41464d', color: light ? '#1e2749' : '#c8ff00', background: light ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)' }}
+        >
+          {soundEnabled ? 'Sound on' : 'Sound off'}
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="rounded-full border px-3 py-1.5 text-[10px] font-display font-700 uppercase tracking-[0.16em] transition-colors"
+          style={{ borderColor: light ? '#9c95a7' : '#41464d', color: light ? '#1e2749' : '#c8ff00', background: light ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)' }}
+          aria-label={`Switch to ${light ? 'dark' : 'light'} theme`}
+        >
+          {light ? 'Dark mode' : 'Light mode'}
+        </button>
+      </div>
+      <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-[1540px] items-center" style={{ perspective: '1600px' }}>
         <div
           tabIndex={0}
           role="application"
           aria-label="Portfolio console. Arrow keys to move, Enter to open, Escape to go back."
           onKeyDown={onKeyDown}
-          className="flex items-stretch justify-center outline-none focus-visible:ring-2 rounded-[44px]"
-          style={{ ['--tw-ring-color' as string]: 'var(--accent)' }}
+          className="flex w-full items-stretch justify-center rounded-[32px] outline-none focus-visible:ring-2"
+          style={{ ['--tw-ring-color' as string]: accent, background: light ? '#ede8dd' : '#111214', padding: '0.5rem', boxShadow: light ? '0 32px 65px rgba(78,63,42,0.28), inset 0 0 0 1px #c8c0b1' : '0 34px 90px rgba(0,0,0,0.72), inset 0 0 0 1px #292c31' }}
         >
           {/* Left Joy-Con */}
-          <div className="hidden md:flex flex-col items-center justify-between py-8 w-[150px] shrink-0 rounded-l-[44px]" style={joyBody}>
+          <div className="hidden md:flex w-[200px] shrink-0 flex-col items-center justify-between rounded-l-[38px] border border-r-0 py-10" style={{ ...joyBody, borderColor: light ? '#bbb4a8' : '#3b3e43', background: light ? 'linear-gradient(160deg, #f3efe6 0%, #d8d2c7 100%)' : joyBody.background }}>
             <div className="h-1.5 w-8 rounded-full" style={{ background: '#17181b' }} aria-hidden="true" />
-            <Stick ring="#27d3e6" />
-            <div className="relative w-[96px] h-[96px]">
-              <PadButton aria="Up" label="▲" onPress={() => press('up')} className="absolute left-1/2 top-0 -translate-x-1/2 w-8 h-8 rounded-md text-[10px]" style={{ background: '#17181b', color: '#9aa0a8' }} />
-              <PadButton aria="Down" label="▼" onPress={() => press('down')} className="absolute left-1/2 bottom-0 -translate-x-1/2 w-8 h-8 rounded-md text-[10px]" style={{ background: '#17181b', color: '#9aa0a8' }} />
-              <PadButton aria="Left" label="◀" onPress={() => press('left')} className="absolute top-1/2 left-0 -translate-y-1/2 w-8 h-8 rounded-md text-[10px]" style={{ background: '#17181b', color: '#9aa0a8' }} />
-              <PadButton aria="Right" label="▶" onPress={() => press('right')} className="absolute top-1/2 right-0 -translate-y-1/2 w-8 h-8 rounded-md text-[10px]" style={{ background: '#17181b', color: '#9aa0a8' }} />
+            <Stick ring={light ? '#c4b9a6' : '#27d3e6'} size={94} />
+            <div className="relative h-[124px] w-[124px]">
+              <PadButton aria="Up" label="▲" onPress={() => press('up')} className="absolute left-1/2 top-0 h-10 w-10 -translate-x-1/2 rounded-md text-xs" style={{ background: light ? '#2a2d31' : '#17181b', color: '#c9cdd3' }} />
+              <PadButton aria="Down" label="▼" onPress={() => press('down')} className="absolute bottom-0 left-1/2 h-10 w-10 -translate-x-1/2 rounded-md text-xs" style={{ background: light ? '#2a2d31' : '#17181b', color: '#c9cdd3' }} />
+              <PadButton aria="Left" label="◀" onPress={() => press('left')} className="absolute left-0 top-1/2 h-10 w-10 -translate-y-1/2 rounded-md text-xs" style={{ background: light ? '#2a2d31' : '#17181b', color: '#c9cdd3' }} />
+              <PadButton aria="Right" label="▶" onPress={() => press('right')} className="absolute right-0 top-1/2 h-10 w-10 -translate-y-1/2 rounded-md text-xs" style={{ background: light ? '#2a2d31' : '#17181b', color: '#c9cdd3' }} />
             </div>
+            <span className="text-[9px] font-display uppercase tracking-[0.24em]" style={{ color: light ? '#696270' : '#858b95' }}>D-pad</span>
             <div className="h-6 w-6 rounded-sm" style={{ background: '#17181b' }} aria-hidden="true" />
           </div>
 
           {/* Screen */}
           <div
-            className="flex-1 min-w-0 p-3 md:p-4 md:rounded-none rounded-[32px]"
-            style={{ background: '#0b0c0e', boxShadow: '0 0 0 2px #1a1c1f, 0 20px 60px rgba(0,0,0,0.55)' }}
+            className="min-w-0 flex-1 bg-[#090a0b] p-2 sm:p-3 md:p-4"
+            style={{ background: light ? '#3e3a46' : '#090a0b', boxShadow: light ? 'inset 0 0 0 2px #c5bdaf' : 'inset 0 0 0 2px #1a1c1f' }}
           >
             <div
               className="relative rounded-md overflow-hidden"
               style={{
-                background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--bg)) 0%, var(--bg) 100%)',
-                border: '1px solid var(--border-hover)',
+                background: light ? 'linear-gradient(180deg, #f7f2e8 0%, #e9e1d2 100%)' : 'linear-gradient(180deg, #20250f 0%, #10150a 100%)',
+                border: `3px solid ${accent}`,
+                boxShadow: light ? '0 0 0 7px #d3cbbb, inset 0 0 30px rgba(142,23,75,0.05)' : '0 0 0 7px #252a14, inset 0 0 30px rgba(200,255,0,0.04)',
               }}
             >
               {/* Title tab */}
               <div className="absolute left-1/2 top-0 -translate-x-1/2 z-10">
                 <div
-                  className="px-6 py-1.5 text-xs md:text-sm font-display font-700 uppercase tracking-[0.2em] border-2"
-                  style={{ background: 'var(--accent)', color: accentText, borderColor: 'var(--fg)' }}
+                  className="px-7 py-2 text-xs md:text-sm font-display font-800 uppercase tracking-[0.22em] border-2"
+                  style={{ background: accent, color: accentText, borderColor: light ? '#46142d' : '#11130b', boxShadow: `0 3px 0 ${light ? '#46142d' : '#11130b'}`, fontFamily: light ? "'Courier Prime', monospace" : undefined }}
                 >
                   Portfolio
                 </div>
               </div>
 
-              <div className="flex h-[440px] md:h-[470px] pt-11">
+              <div className="absolute left-4 top-3 z-10 text-[8px] font-display uppercase tracking-[0.25em]" style={{ color: light ? '#8e174b' : '#c8ff00' }}>
+                SHASHANK / PORTFOLIO
+              </div>
+              <div className="absolute right-4 top-3 z-10 text-[8px] font-display uppercase tracking-[0.18em]" style={{ color: light ? '#69708b' : '#8d966e' }}>
+                BATTERY 100%
+              </div>
+
+              <div className="relative flex h-[500px] pt-12 sm:h-[560px] md:h-[600px]">
+                {!started && (
+                  <div className={`absolute inset-0 z-20 flex items-center justify-center transition-opacity duration-500 ${booting ? 'opacity-0' : 'opacity-100'}`} style={{ background: light ? 'rgba(231,224,211,0.97)' : 'rgba(16,21,10,0.97)' }}>
+                    <div className="flex flex-col items-center gap-5 text-center">
+                      <div className="text-[clamp(1.1rem,3vw,2rem)] font-display font-800 uppercase tracking-[0.22em]" style={{ color: text }}>Shashank OS</div>
+                      <div className="text-[10px] font-display uppercase tracking-[0.3em]" style={{ color: muted }}>Portfolio cartridge ready</div>
+                      <button type="button" onClick={() => press('start')} className="rounded-full px-7 py-3 text-xs font-display font-800 uppercase tracking-[0.2em] transition-transform hover:scale-105 active:scale-95" style={{ background: accent, color: accentText, boxShadow: `0 5px 0 ${light ? '#46142d' : '#11130b'}` }}>
+                        Press Start
+                      </button>
+                      <div className="text-[9px] font-display uppercase tracking-[0.18em]" style={{ color: muted }}>S key / START button</div>
+                    </div>
+                  </div>
+                )}
                 {/* Menu */}
-                <nav className="w-[38%] sm:w-[30%] shrink-0 flex flex-col gap-2 p-2 md:p-3" style={{ background: panelBg }} aria-label="Sections">
+                <nav className="w-[36%] shrink-0 flex flex-col gap-2 border-r p-2 sm:w-[29%] sm:p-3" style={{ background: panelBg, borderColor: light ? '#c8c0b1' : '#353b20' }} aria-label="Sections">
                   {categories.map((item, i) => {
                     const selected = i === c;
                     const isLast = i === categories.length - 1;
@@ -418,10 +520,10 @@ export default function ConsoleNavigator() {
                             setFocus('menu');
                           }}
                           aria-current={selected}
-                          className="flex items-center justify-between text-left px-3 py-2.5 font-display font-600 text-xs md:text-sm transition-colors"
+                          className="flex items-center justify-between text-left px-3 py-3 font-display font-600 text-xs md:text-sm transition-colors"
                           style={{
-                            background: selected ? (focus === 'menu' ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 45%, var(--bg-card))') : rowBg,
-                            color: selected && focus === 'menu' ? accentText : 'var(--fg)',
+                            background: selected ? (focus === 'menu' ? accent : (light ? '#bcaac0' : '#53691a')) : rowBg,
+                            color: selected && focus === 'menu' ? accentText : text,
                             clipPath: selected ? 'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%)' : undefined,
                           }}
                         >
@@ -454,34 +556,35 @@ export default function ConsoleNavigator() {
                         }}
                         className="cursor-pointer transition-colors"
                         style={{
-                          background: selected ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-card))' : rowBg,
-                          border: `2px solid ${active ? 'var(--accent)' : 'transparent'}`,
+                          background: selected ? (light ? '#ebe4d6' : '#27320e') : rowBg,
+                          border: `2px solid ${active ? accent : 'transparent'}`,
                         }}
                       >
                         <div className="flex items-center justify-between gap-3 px-3 py-2.5">
                           <span
                             className="px-3 py-1 font-display italic font-600 text-xs md:text-sm"
                             style={{
-                              background: active ? 'var(--accent)' : 'transparent',
-                              color: active ? accentText : 'var(--fg)',
+                              background: active ? accent : 'transparent',
+                              color: active ? accentText : text,
                             }}
                           >
                             {item.title}
+                            {active && <span aria-hidden="true" className="ml-2 inline-block animate-pulse" style={{ color: accent }}>▋</span>}
                           </span>
                           {item.meta && (
-                            <span className="hidden sm:block text-[10px] uppercase tracking-[0.12em] shrink-0" style={{ color: 'var(--fg-muted)' }}>
+                            <span className="hidden sm:block text-[10px] uppercase tracking-[0.12em] shrink-0" style={{ color: muted }}>
                               {item.meta}
                             </span>
                           )}
                         </div>
 
                         {selected && (
-                          <div className="px-4 pb-4 pt-1 text-xs md:text-[13px] leading-6" style={{ color: 'var(--fg-muted)' }}>
+                          <div className="px-4 pb-4 pt-1 text-xs md:text-[13px] leading-6" style={{ color: muted }}>
                             {item.detail.metrics && (
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
                                 {item.detail.metrics.map((m) => (
                                   <div key={m.label}>
-                                    <div className="font-display font-800 text-base" style={{ color: 'var(--accent)' }}>
+                                     <div className="font-display font-800 text-base" style={{ color: accent }}>
                                       {m.value}
                                     </div>
                                     <div className="text-[9px] uppercase tracking-[0.12em]">{m.label}</div>
@@ -490,7 +593,7 @@ export default function ConsoleNavigator() {
                               </div>
                             )}
                             {item.detail.text?.map((t, k) => (
-                              <p key={k} className={k === 0 ? 'mb-2' : 'mb-1.5'} style={{ color: k === 0 && item.detail.text!.length > 1 ? 'var(--fg)' : undefined }}>
+                              <p key={k} className={k === 0 ? 'mb-2' : 'mb-1.5'} style={{ color: k === 0 && item.detail.text!.length > 1 ? text : undefined }}>
                                 {t}
                               </p>
                             ))}
@@ -508,7 +611,7 @@ export default function ConsoleNavigator() {
                               </div>
                             )}
                             {item.href && (
-                              <div className="mt-3 text-[10px] font-display font-600 uppercase tracking-[0.14em]" style={{ color: 'var(--accent)' }}>
+                               <div className="mt-3 text-[10px] font-display font-600 uppercase tracking-[0.14em]" style={{ color: accent }}>
                                 {focus === 'list' ? 'Press A or click again' : 'Select this list'} to {item.action?.toLowerCase() ?? 'open'} ↗
                               </div>
                             )}
@@ -523,7 +626,7 @@ export default function ConsoleNavigator() {
               {/* Hint bar */}
               <div
                 className="flex items-center justify-between gap-3 px-3 py-2 text-[10px] uppercase tracking-[0.12em] font-display"
-                style={{ background: panelBg, color: 'var(--fg-muted)', borderTop: '1px solid var(--border)' }}
+                style={{ background: panelBg, color: muted, borderTop: `1px solid ${light ? '#c8c0b1' : '#353b20'}` }}
               >
                 <span>
                   {cat.label} · {Math.min(r, cat.rows.length - 1) + 1}/{cat.rows.length}
@@ -538,15 +641,21 @@ export default function ConsoleNavigator() {
           </div>
 
           {/* Right Joy-Con */}
-          <div className="hidden md:flex flex-col items-center justify-between py-8 w-[150px] shrink-0 rounded-r-[44px]" style={joyBody}>
+          <div className="hidden md:flex w-[200px] shrink-0 flex-col items-center justify-between rounded-r-[38px] border border-l-0 py-10" style={{ ...joyBody, borderColor: light ? '#bbb4a8' : '#3b3e43', background: light ? 'linear-gradient(160deg, #f3efe6 0%, #d8d2c7 100%)' : joyBody.background }}>
             <div className="h-1.5 w-8 rounded-full" style={{ background: '#17181b' }} aria-hidden="true" />
-            <div className="relative w-[104px] h-[104px]">
-              <PadButton aria="X: next section" label="X" onPress={() => press('x')} className="absolute left-1/2 top-0 -translate-x-1/2 w-9 h-9 rounded-full text-xs font-700" style={{ background: '#17181b', color: '#c9cdd3' }} />
-              <PadButton aria="B: back" label="B" onPress={() => press('b')} className="absolute left-1/2 bottom-0 -translate-x-1/2 w-9 h-9 rounded-full text-xs font-700" style={{ background: '#17181b', color: '#c9cdd3' }} />
-              <PadButton aria="Y: previous section" label="Y" onPress={() => press('y')} className="absolute top-1/2 left-0 -translate-y-1/2 w-9 h-9 rounded-full text-xs font-700" style={{ background: '#17181b', color: '#c9cdd3' }} />
-              <PadButton aria="A: select" label="A" onPress={() => press('a')} className="absolute top-1/2 right-0 -translate-y-1/2 w-9 h-9 rounded-full text-xs font-700" style={{ background: 'var(--accent)', color: accentText }} />
+            <div className="relative h-[136px] w-[136px]">
+              <PadButton aria="X: next section" label="X" onPress={() => press('x')} className="absolute left-1/2 top-0 h-12 w-12 -translate-x-1/2 rounded-full text-sm font-700" style={{ background: light ? '#a9285b' : '#17181b', color: '#fff' }} />
+              <PadButton aria="B: back" label="B" onPress={() => press('b')} className="absolute bottom-0 left-1/2 h-12 w-12 -translate-x-1/2 rounded-full text-sm font-700" style={{ background: light ? '#a9285b' : '#17181b', color: '#fff' }} />
+              <PadButton aria="Y: previous section" label="Y" onPress={() => press('y')} className="absolute left-0 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full text-sm font-700" style={{ background: light ? '#a9285b' : '#17181b', color: '#fff' }} />
+              <PadButton aria="A: select" label="A" onPress={() => press('a')} className="absolute right-0 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full text-sm font-700" style={{ background: accent, color: accentText }} />
             </div>
-            <Stick ring="#ff4d5a" />
+            <span className="text-[9px] font-display uppercase tracking-[0.24em]" style={{ color: light ? '#696270' : '#858b95' }}>Action</span>
+            <Stick ring={light ? '#c4b9a6' : '#ff4d5a'} size={94} />
+            <div className="flex items-end gap-4">
+              <div className="flex flex-col items-center gap-1"><div className="h-2 w-12 rounded-full" style={{ background: light ? '#9f988c' : '#17181b' }} /><span className="text-[8px] font-display uppercase tracking-[0.12em]" style={{ color: light ? '#696270' : '#858b95' }}>Select</span></div>
+              <PadButton aria="Start portfolio" label={<><div className="h-2 w-12 rounded-full" style={{ background: light ? '#9f988c' : '#17181b' }} /><span className="text-[8px] font-display uppercase tracking-[0.12em]">Start</span></>} onPress={() => press('start')} className="flex flex-col items-center gap-1" style={{ color: light ? '#696270' : '#858b95' }} />
+            </div>
+            <SpeakerGrille light={light} />
             <PadButton aria="Home" label="⌂" onPress={() => press('home')} className="w-7 h-7 rounded-full text-sm" style={{ background: '#17181b', color: '#c9cdd3' }} />
           </div>
         </div>
@@ -561,13 +670,13 @@ export default function ConsoleNavigator() {
                 label={{ left: '◀', up: '▲', down: '▼', right: '▶' }[d]}
                 onPress={() => press(d)}
                 className="w-11 h-11 rounded-lg text-sm"
-                style={{ background: '#25272b', color: '#c9cdd3' }}
+                style={{ background: light ? '#2a2d31' : '#25272b', color: '#c9cdd3' }}
               />
             ))}
           </div>
           <div className="flex gap-2">
-            <PadButton aria="B: back" label="B" onPress={() => press('b')} className="w-11 h-11 rounded-full text-sm font-700" style={{ background: '#25272b', color: '#c9cdd3' }} />
-            <PadButton aria="A: select" label="A" onPress={() => press('a')} className="w-11 h-11 rounded-full text-sm font-700" style={{ background: 'var(--accent)', color: accentText }} />
+            <PadButton aria="B: back" label="B" onPress={() => press('b')} className="w-11 h-11 rounded-full text-sm font-700" style={{ background: light ? '#a9285b' : '#25272b', color: '#fff' }} />
+            <PadButton aria="A: select" label="A" onPress={() => press('a')} className="w-11 h-11 rounded-full text-sm font-700" style={{ background: accent, color: accentText }} />
           </div>
         </div>
       </div>
